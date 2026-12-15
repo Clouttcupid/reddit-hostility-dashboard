@@ -6,7 +6,7 @@ cross-community links come from, and which communities should be monitored first
 ## Run it
 
 **Option A: public link (no install).** The deployed app runs on Streamlit Community Cloud:
-`<paste your share.streamlit.io link here>`
+**https://reddit-hostility-monitor.streamlit.app/**
 
 **Option B: run locally with one command.** With Python 3.10+ installed:
 
@@ -29,7 +29,7 @@ The app opens at http://localhost:8501.
 | Details on demand | **Drill-down** to one subreddit: ego network, timeline |
 | Search | Keyword **retrieval** over 220,000+ post titles, ranked by TF-IDF cosine score |
 
-The sidebar holds the **filters**: cluster, date range and minimum activity.
+The sidebar holds the **filters**: a short how-to note, one community group, one-click year buttons (or a custom date range) and minimum activity. These were simplified after the usability test.
 
 Accessibility: the Okabe-Ito colour-blind-safe palette; each cluster also has its own marker
 shape, line dash and bar pattern, so no meaning is carried by colour alone. All controls are

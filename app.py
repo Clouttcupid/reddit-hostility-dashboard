@@ -22,7 +22,7 @@ st.set_page_config(page_title="Reddit Hostility Monitor", layout="wide")
 # Okabe-Ito colour-blind-safe palette + a different marker shape per cluster,
 # so no meaning is carried by colour alone
 ORDER = ["Drama & Callout", "Debate & Commentary", "Hobby & Meme", "Quick Link-Sharers"]
-COLOURS = dict(zip(ORDER, ["#D55E00", "#E69F00", "#0072B2", "#009E73"]))
+COLOURS = dict(zip(ORDER, ["#D55E00", "#CC79A7", "#0072B2", "#56B4E9"]))
 SYMBOLS = dict(zip(ORDER, ["circle", "square", "triangle-up", "diamond"]))
 GREY = "#BDBDBD"
 
@@ -48,12 +48,23 @@ vec, X = search_index(titles["clean"])
 
 # ---------------- Sidebar: filters (zoom and filter) ----------------
 st.sidebar.header("Filters")
-clusters = st.sidebar.multiselect("Clusters", ORDER, default=ORDER)
-months = sorted(monthly["month"].unique())
-start, end = st.sidebar.select_slider(
-    "Date range", options=months, value=(months[0], months[-1]),
-    format_func=lambda m: pd.Timestamp(m).strftime("%b %Y"))
-min_links = st.sidebar.slider("Only subreddits that sent at least this many links", 30, 500, 30, step=10)
+st.sidebar.info("**How to use:** pick a community group and a year below. "
+                "Every chart on the page updates to match.")
+group = st.sidebar.radio("1. Community group", ["All groups"] + ORDER)
+clusters = ORDER if group == "All groups" else [group]
+months = sorted(pd.to_datetime(monthly["month"].unique()))
+year = st.sidebar.radio("2. Year", ["All years", "2014", "2015", "2016", "2017 (Jan–Apr)", "Custom range"], horizontal=True)
+if year == "All years":
+    start, end = months[0], months[-1]
+elif year == "Custom range":
+    start, end = st.sidebar.select_slider(
+        "Custom date range", options=months, value=(months[0], months[-1]),
+        format_func=lambda m: pd.Timestamp(m).strftime("%b %Y"))
+else:
+    y = int(year[:4])
+    start, end = pd.Timestamp(f"{y}-01-01"), pd.Timestamp(f"{y}-12-01")
+with st.sidebar.expander("More filters"):
+    min_links = st.slider("Only subreddits that sent at least this many links", 30, 500, 30, step=10)
 st.sidebar.caption("Tip: drag a box or lasso on the cluster map to select subreddits. "
                    "Every other chart updates to your selection. Double-click the map to clear it.")
 
@@ -139,7 +150,7 @@ with right:
 a, b = st.columns([1.4, 1])
 sel_month = f_month[f_month["source"].isin(sel_subs["subreddit"])]
 with a:
-    st.subheader(f"3. Hostile links per month: {sel_label}")
+    st.subheader(f"3. Hostile links per month, by group: {sel_label}")
     ts = sel_month.groupby(["month", "cluster"])["hostile"].sum().reset_index()
     fig = px.line(ts, x="month", y="hostile", color="cluster", color_discrete_map=COLOURS,
                   category_orders={"cluster": ORDER}, labels={"hostile": "Hostile links", "month": ""})
@@ -150,7 +161,8 @@ with a:
                       legend=dict(orientation="h", y=-0.25, title=None), hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True)
 with b:
-    st.subheader("4. Top 10 senders of hostile links")
+    st.subheader("4. Top 10 individual subreddits sending hostile links")
+    st.caption("Each bar is one subreddit. Pick one under 'Details on demand' below to see who it attacks.")
     top = sel_month.groupby(["source", "cluster"])["hostile"].sum().nlargest(10).reset_index()[::-1]
     fig = px.bar(top, x="hostile", y="source", color="cluster", orientation="h", color_discrete_map=COLOURS,
                  category_orders={"cluster": ORDER}, labels={"hostile": "Hostile links", "source": ""},
@@ -181,10 +193,10 @@ st.header("Details on demand: one subreddit")
 choices = sel_subs.sort_values("hostile_links", ascending=False)["subreddit"].tolist()
 if not choices:
     st.stop()
-pick = st.selectbox("Choose a subreddit (ordered by hostile links sent)", choices)
+pick = st.selectbox("Choose one subreddit to inspect (ordered by hostile links sent, most first)", choices)
 row = subs.set_index("subreddit").loc[pick]
 d1, d2, d3, d4 = st.columns(4)
-d1.metric("Cluster", row["cluster"])
+d1.markdown(f"**Cluster**  \n{row['cluster']}")
 d2.metric("Links sent", f"{int(row['links_sent']):,}")
 d3.metric("Hostile share", f"{row['hostile_share']:.1%}")
 d4.metric("Hostile links received", f"{int(row['hostile_received']):,}")
